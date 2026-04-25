@@ -1,0 +1,16 @@
+{
+    "name": "election-assistant-backend",
+    "version": "1.0.0",
+    "description": "AI-powered election guide using Gemini API",
+    "main": "server.js",
+    "type": "module",
+    "scripts": {
+        "start": "node server.js"
+    },
+    "dependencies": {
+        "@google/generative-ai": "^0.24.1",
+        "cors": "^2.8.6",
+        "dotenv": "^17.4.2",
+        "express": "^4.22.1"
+    }
+}
