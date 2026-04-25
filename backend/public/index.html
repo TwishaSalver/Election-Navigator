@@ -1,178 +1,109 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Election Navigator AI</title>
-    <!-- Modern Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
-    <!-- Markdown Parser -->
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
-
-    <style>
-        :root {
-            --bg-color: #f0f4f8;
-            --container-bg: rgba(255, 255, 255, 0.9);
-            --text-primary: #2d3748;
-            --accent-color: #3182ce;
-            --accent-hover: #2b6cb0;
-            --input-border: #e2e8f0;
-        }
-
-        body {
-            font-family: 'Outfit', sans-serif;
-            background: linear-gradient(135deg, #e6f0fa 0%, #f9f9fb 100%);
-            color: var(--text-primary);
-            margin: 0;
-            padding: 0;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-        }
-
-        .container {
-            width: 100%;
-            max-width: 800px;
-            background: var(--container-bg);
-            border-radius: 16px;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
-            padding: 30px;
-            backdrop-filter: blur(10px);
-            margin: 20px;
-        }
-
-        h2 {
-            text-align: center;
-            color: var(--accent-color);
-            margin-bottom: 20px;
-            font-size: 2.2rem;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-        }
-
-        .input-group {
-            display: flex;
-            gap: 10px;
-            margin-bottom: 25px;
-        }
-
-        input {
-            flex-grow: 1;
-            padding: 15px;
-            border: 2px solid var(--input-border);
-            border-radius: 8px;
-            font-size: 1rem;
-            font-family: inherit;
-            transition: all 0.3s ease;
-            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.02);
-        }
-
-        input:focus {
-            outline: none;
-            border-color: var(--accent-color);
-            box-shadow: 0 0 0 3px rgba(49, 130, 206, 0.2);
-        }
-
-        button {
-            padding: 15px 25px;
-            background-color: var(--accent-color);
-            color: white;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 1rem;
-            font-weight: 600;
-            transition: background-color 0.3s ease, transform 0.1s ease;
-        }
-
-        button:hover {
-            background-color: var(--accent-hover);
-        }
-        
-        button:active {
-            transform: scale(0.98);
-        }
-
-        button:disabled {
-            background-color: #a0aec0;
-            cursor: not-allowed;
-        }
-
-        #response-container {
-            background-color: white;
-            border: 1px solid var(--input-border);
-            border-radius: 8px;
-            padding: 20px;
-            min-height: 100px;
-            max-height: 500px;
-            overflow-y: auto;
-            line-height: 1.6;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.02);
-        }
-
-        /* Markdown Styles */
-        #response-container h1, #response-container h2, #response-container h3 {
-            color: var(--accent-color);
-            margin-top: 15px;
-            margin-bottom: 10px;
-        }
-        
-        #response-container p {
-            margin-bottom: 15px;
-        }
-
-        #response-container ul, #response-container ol {
-            margin-bottom: 15px;
-            padding-left: 25px;
-        }
-
-        #response-container li {
-            margin-bottom: 5px;
-        }
-
-        #response-container strong {
-            color: #1a202c;
-        }
-
-        .loader {
-            display: none;
-            border: 4px solid #f3f3f3;
-            border-top: 4px solid var(--accent-color);
-            border-radius: 50%;
-            width: 30px;
-            height: 30px;
-            animation: spin 1s linear infinite;
-            margin: 20px auto;
-        }
-
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Election Guide – Your Step-by-Step Democracy Navigator</title>
+  <meta name="description" content="An interactive, AI-powered guide to help you navigate the election process — from voter registration to results certification." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
 </head>
-
 <body>
-    <div class="container">
-        <h2>Election Navigator 🧭</h2>
 
-        <div class="input-group">
-            <input id="question" type="text" placeholder="Ask about election dates, voter registration, polling booths..." onkeypress="handleKeyPress(event)" />
-            <button id="askBtn" onclick="ask()">Ask AI</button>
-        </div>
+  <!-- Decorative background blobs -->
+  <div class="blob blob-top-right"></div>
+  <div class="blob blob-bottom-left"></div>
+  <!-- Floating particles -->
+  <div class="particles" id="particles"></div>
 
-        <div id="loader" class="loader"></div>
-        <div id="response-container">
-            <p style="color: #718096; text-align: center; font-style: italic;">Ask me anything about the election process!</p>
+  <!-- Header -->
+  <header class="header">
+    <div class="header-inner">
+      <h1 class="header-title">🗳️ Election Guide</h1>
+      <p class="header-subtitle">Your step-by-step guide to participating in democracy</p>
+    </div>
+  </header>
+
+  <!-- Main layout -->
+  <main class="main-grid" id="mainGrid">
+
+    <!-- Left: Timeline column -->
+    <div class="left-col">
+
+      <!-- Country selector -->
+      <div class="card country-card">
+        <label class="select-label" for="countrySelect">Select Country</label>
+        <select id="countrySelect" class="country-select">
+          <option value="USA">United States</option>
+          <option value="INDIA">India</option>
+          <option value="UK">United Kingdom</option>
+          <option value="CANADA">Canada</option>
+          <option value="AUSTRALIA">Australia</option>
+        </select>
+      </div>
+
+      <!-- Timeline -->
+      <div class="card timeline-card">
+        <h2 class="timeline-title">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          Election Timeline
+        </h2>
+        <div class="timeline-wrapper" id="timelineWrapper">
+          <!-- Stages injected by JS -->
         </div>
+      </div>
+
+      <!-- Stage detail panel -->
+      <div class="card detail-card" id="detailPanel" style="display:none;">
+        <h3 class="detail-title" id="detailTitle"></h3>
+        <div id="detailRequirements"></div>
+        <div id="detailSteps"></div>
+      </div>
+
     </div>
 
-    <script src="script.js"></script>
-</body>
+    <!-- Right: Chat panel -->
+    <div class="chat-panel" id="chatPanel">
+      <div class="chat-header">
+        <div class="chat-header-left">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <h3 class="chat-title">Ask Questions</h3>
+        </div>
+        <button class="chat-close-btn" id="chatCloseBtn" title="Close chat">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
 
+      <div class="chat-messages" id="chatMessages">
+        <div class="msg msg-ai">
+          <div class="msg-bubble">Hi! I'm here to help you understand the election process. Ask me anything about voter registration, important dates, or what documents you need.</div>
+        </div>
+      </div>
+
+      <div class="chat-input-area">
+        <div class="chat-input-row">
+          <input
+            type="text"
+            id="chatInput"
+            class="chat-input"
+            placeholder="Ask about registration, dates, requirements..."
+          />
+          <button class="send-btn" id="sendBtn" disabled>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Floating chat re-open button -->
+  <button class="fab" id="fab" style="display:none;" title="Open chat">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+  </button>
+
+  <script src="script.js"></script>
+</body>
 </html>
