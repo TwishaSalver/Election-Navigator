@@ -350,31 +350,9 @@ function removeTyping() {
   if (t) t.remove();
 }
 
-// Simple markdown → HTML (bold, headers, lists, paragraphs)
+// Markdown → HTML using marked.js and DOMPurify
 function simpleMarkdown(text) {
-  let html = text
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/#{3} (.+)/g, '<h3>$1</h3>')
-    .replace(/#{2} (.+)/g, '<h2>$1</h2>')
-    .replace(/# (.+)/g, '<h1>$1</h1>');
-
-  // Lists
-  html = html.replace(/(?:^|\n)((?:\* .+\n?)+)/gm, (match, block) => {
-    const items = block.trim().split('\n').map(l => `<li>${l.replace(/^\* /, '')}</li>`).join('');
-    return `<ul>${items}</ul>`;
-  });
-  html = html.replace(/(?:^|\n)((?:\d+\. .+\n?)+)/gm, (match, block) => {
-    const items = block.trim().split('\n').map(l => `<li>${l.replace(/^\d+\. /, '')}</li>`).join('');
-    return `<ol>${items}</ol>`;
-  });
-
-  // Paragraphs (double newline → <p>)
-  html = html.split(/\n{2,}/).map(p => {
-    if (p.startsWith('<h') || p.startsWith('<ul') || p.startsWith('<ol')) return p;
-    return `<p>${p.replace(/\n/g, '<br>')}</p>`;
-  }).join('');
-  return html;
+  return DOMPurify.sanitize(marked.parse(text));
 }
 
 async function sendMessage() {

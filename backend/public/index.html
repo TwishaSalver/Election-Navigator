@@ -27,7 +27,7 @@
   </header>
 
   <!-- Main layout -->
-  <main class="main-grid" id="mainGrid">
+  <main class="main-grid" id="mainGrid" role="main" aria-label="Election Guide Main Content">
 
     <!-- Left: Timeline column -->
     <div class="left-col">
@@ -35,7 +35,7 @@
       <!-- Country selector -->
       <div class="card country-card">
         <label class="select-label" for="countrySelect">Select Country</label>
-        <select id="countrySelect" class="country-select">
+        <select id="countrySelect" class="country-select" aria-label="Select your country">
           <option value="USA">United States</option>
           <option value="INDIA">India</option>
           <option value="UK">United Kingdom</option>
@@ -45,18 +45,18 @@
       </div>
 
       <!-- Timeline -->
-      <div class="card timeline-card">
+      <div class="card timeline-card" aria-label="Election Timeline">
         <h2 class="timeline-title">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           Election Timeline
         </h2>
-        <div class="timeline-wrapper" id="timelineWrapper">
+        <div class="timeline-wrapper" id="timelineWrapper" role="list" aria-live="polite">
           <!-- Stages injected by JS -->
         </div>
       </div>
 
       <!-- Stage detail panel -->
-      <div class="card detail-card" id="detailPanel" style="display:none;">
+      <div class="card detail-card" id="detailPanel" style="display:none;" aria-live="polite">
         <h3 class="detail-title" id="detailTitle"></h3>
         <div id="detailRequirements"></div>
         <div id="detailSteps"></div>
@@ -65,19 +65,19 @@
     </div>
 
     <!-- Right: Chat panel -->
-    <div class="chat-panel" id="chatPanel">
+    <div class="chat-panel" id="chatPanel" aria-label="AI Chat Assistant">
       <div class="chat-header">
         <div class="chat-header-left">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
           <h3 class="chat-title">Ask Questions</h3>
         </div>
-        <button class="chat-close-btn" id="chatCloseBtn" title="Close chat">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        <button class="chat-close-btn" id="chatCloseBtn" aria-label="Close chat panel" title="Close chat">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
 
-      <div class="chat-messages" id="chatMessages">
-        <div class="msg msg-ai">
+      <div class="chat-messages" id="chatMessages" role="log" aria-live="polite">
+        <div class="msg msg-ai" role="listitem">
           <div class="msg-bubble">Hi! I'm here to help you understand the election process. Ask me anything about voter registration, important dates, or what documents you need.</div>
         </div>
       </div>
@@ -88,10 +88,11 @@
             type="text"
             id="chatInput"
             class="chat-input"
+            aria-label="Type your question about elections"
             placeholder="Ask about registration, dates, requirements..."
           />
-          <button class="send-btn" id="sendBtn" disabled>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          <button class="send-btn" id="sendBtn" aria-label="Send message" disabled>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
           </button>
         </div>
       </div>
@@ -100,10 +101,12 @@
   </main>
 
   <!-- Floating chat re-open button -->
-  <button class="fab" id="fab" style="display:none;" title="Open chat">
-    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+  <button class="fab" id="fab" style="display:none;" aria-label="Open chat panel" title="Open chat">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
   </button>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

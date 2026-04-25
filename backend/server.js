@@ -3,6 +3,8 @@ import cors from "cors";
 import dotenv from "dotenv";
 import path from "path";
 import { fileURLToPath } from "url";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
 
 // Initialize environment variables
 dotenv.config();
@@ -12,8 +14,28 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 
+// Security: Helmet for HTTP headers
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'"],
+      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+      fontSrc: ["'self'", "https://fonts.gstatic.com"],
+      imgSrc: ["'self'", "data:"]
+    }
+  }
+}));
+
+// Security: Rate limiting
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100, // Limit each IP to 100 requests per windowMs
+  message: { error: "Too many requests, please try again later." }
+});
+
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: "10kb" })); // Security: Limit payload size
 
 // Serve frontend
 const frontendPath = path.join(__dirname, "public");
@@ -41,19 +63,35 @@ Rules:
 - Format your response beautifully using Markdown. Use bolding, lists, and headers to make it readable.
 - If asked something outside of election processes, politely guide the user back to election-related topics.`;
 
+// Efficiency: Simple In-Memory Cache
+const responseCache = new Map();
+
 // Health check route
 app.get("/api/health", (req, res) => {
   res.json({ status: "Election Assistant API is running 🚀" });
 });
 
-app.post("/api/ask", async (req, res) => {
-  const { question } = req.body;
+app.post("/api/ask", apiLimiter, async (req, res) => {
+  let { question } = req.body;
 
   // 1. Log the incoming request body
   console.log("Incoming Request Body:", JSON.stringify(req.body));
 
-  if (!question) {
-    return res.status(400).json({ error: "Question is required" });
+  // Security: Input Validation
+  if (!question || typeof question !== "string") {
+    return res.status(400).json({ error: "Invalid question format" });
+  }
+
+  question = question.trim();
+  if (question.length === 0 || question.length > 500) {
+    return res.status(400).json({ error: "Question must be between 1 and 500 characters" });
+  }
+
+  // Efficiency: Check Cache
+  const cacheKey = question.toLowerCase();
+  if (responseCache.has(cacheKey)) {
+    console.log("Serving from cache for:", question);
+    return res.json({ reply: responseCache.get(cacheKey) });
   }
 
   try {
@@ -71,7 +109,7 @@ app.post("/api/ask", async (req, res) => {
       ]
     };
 
-    console.log("Calling Gemini API at:", url);
+    console.log("Calling Gemini API at:", url.split('?')[0]); // Log without API key
 
     // 5. Ensure fetch works (using native fetch in Node 24)
     const response = await fetch(url, {
@@ -83,9 +121,6 @@ app.post("/api/ask", async (req, res) => {
     });
 
     const data = await response.json();
-
-    // 1. Log the full Gemini API response
-    console.log("Full Gemini API Response:", JSON.stringify(data, null, 2));
 
     if (!response.ok) {
       throw new Error(`Gemini API error: ${data.error?.message || response.statusText}`);
@@ -102,13 +137,20 @@ app.post("/api/ask", async (req, res) => {
       return res.json({ reply: "I received an empty response from the AI. Please try rephrasing your question." });
     }
 
+    // Efficiency: Save to Cache
+    responseCache.set(cacheKey, part.text);
+    // Cleanup cache if it grows too large
+    if (responseCache.size > 1000) {
+      const firstKey = responseCache.keys().next().value;
+      responseCache.delete(firstKey);
+    }
+
     res.json({ reply: part.text });
 
   } catch (error) {
     // 1. Log detailed error messages
     console.error("DEBUG ERROR:", error.message);
-    console.error("FULL ERROR STACK:", error.stack);
-
+    
     // 6. Improve error handling: Return actual error message
     res.status(500).json({ error: error.message || "Internal Server Error" });
   }
@@ -119,7 +161,11 @@ app.get("*", (req, res) => {
   res.sendFile(path.join(frontendPath, "index.html"));
 });
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-  console.log(`Frontend served from: ${frontendPath}`);
-});
+if (process.env.NODE_ENV !== "test") {
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+    console.log(`Frontend served from: ${frontendPath}`);
+  });
+}
+
+export default app;
