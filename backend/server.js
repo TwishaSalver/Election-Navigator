@@ -5,8 +5,8 @@ import path from "path";
 import { fileURLToPath } from "url";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
+import { GoogleGenerativeAI, HarmBlockThreshold, HarmCategory } from "@google/generative-ai";
 
-// Initialize environment variables
 dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
@@ -14,157 +14,213 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 
-// Security: Helmet for HTTP headers
+// ── Security: Helmet + CSP ───────────────────────────────────────────────────
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'"],
-      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+      scriptSrc: [
+        "'self'", "'unsafe-inline'",
+        "https://cdnjs.cloudflare.com",
+        "https://cdn.jsdelivr.net",
+        "https://maps.googleapis.com"
+      ],
+      styleSrc: [
+        "'self'", "'unsafe-inline'",
+        "https://fonts.googleapis.com",
+        "https://maps.googleapis.com"
+      ],
       fontSrc: ["'self'", "https://fonts.gstatic.com"],
-      imgSrc: ["'self'", "data:"]
+      imgSrc: ["'self'", "data:", "https:", "blob:"],
+      frameSrc: ["https://www.google.com", "https://maps.google.com"],
+      connectSrc: ["'self'", "https://maps.googleapis.com"],
+      workerSrc: ["blob:"],
+      frameAncestors: ["'none'"],
+      baseUri: ["'self'"],
     }
-  }
+  },
+  crossOriginEmbedderPolicy: false
 }));
 
-// Security: Rate limiting
-const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // Limit each IP to 100 requests per windowMs
+// ── Rate Limiters ────────────────────────────────────────────────────────────
+const globalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, max: 200,
+  standardHeaders: true, legacyHeaders: false,
   message: { error: "Too many requests, please try again later." }
 });
+const askLimiter = rateLimit({
+  windowMs: 60 * 1000, max: 25,
+  standardHeaders: true, legacyHeaders: false,
+  message: { error: "Slow down — you're asking too fast. Try again shortly." }
+});
 
+app.use(globalLimiter);
 app.use(cors());
-app.use(express.json({ limit: "10kb" })); // Security: Limit payload size
+app.use(express.json({ limit: "10kb" }));
 
-// Serve frontend
+// ── Static Frontend ──────────────────────────────────────────────────────────
 const frontendPath = path.join(__dirname, "public");
 app.use(express.static(frontendPath));
 
-const PORT = process.env.PORT || 8080;
-const API_KEY = process.env.GEMINI_API_KEY;
+// ── Google Generative AI SDK Setup ───────────────────────────────────────────
+const API_KEY      = process.env.GEMINI_API_KEY;
+const MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY || "";
 
-// 2. Verify environment variable
-console.log("DEBUG: GEMINI_API_KEY is", API_KEY ? "DEFINED" : "UNDEFINED");
-if (!API_KEY) {
-  console.warn("WARNING: GEMINI_API_KEY is not set in environment variables.");
+if (!API_KEY) console.warn("⚠️  WARNING: GEMINI_API_KEY is not set.");
+
+// Initialise the official Google SDK
+const genAI = API_KEY ? new GoogleGenerativeAI(API_KEY) : null;
+
+const SYSTEM_INSTRUCTION = `You are "Election Navigator", a friendly and authoritative AI assistant that helps citizens understand election processes worldwide.
+
+Your core principles:
+- POLITICAL NEUTRALITY: Maintain absolute neutrality. Never show bias toward any party, candidate, or political ideology.
+- CLARITY: Use clear, simple, engaging language accessible to all literacy levels.
+- ACTIONABILITY: Break answers into numbered steps when explaining processes.
+- CONTEXT AWARENESS: The user's question may contain "[Context: Country=X]" — tailor your answer specifically to that country's electoral system.
+- ACCURACY: Use your grounded search results when available to provide current, accurate information.
+- SCOPE: Stay focused on election-related topics. If asked something unrelated, politely redirect.
+
+Formatting rules:
+- Use Markdown: bold key terms, bullet/numbered lists for steps, headers for sections.
+- When referencing web sources from grounding, mention them naturally (e.g., "According to the official Election Commission...").
+- Keep answers 150–500 words unless more detail is requested.
+- Include relevant official websites (e.g., vote.gov, voterportal.eci.gov.in) when applicable.`;
+
+const SAFETY_SETTINGS = [
+  { category: HarmCategory.HARM_CATEGORY_HARASSMENT,       threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
+  { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH,      threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
+  { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
+  { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE }
+];
+
+// ── In-Memory LRU Cache ──────────────────────────────────────────────────────
+const responseCache = new Map();
+const CACHE_MAX = 500;
+
+function cacheKey(q) { return q.toLowerCase().replace(/\s+/g, " ").trim(); }
+function cacheSet(k, v) {
+  if (responseCache.size >= CACHE_MAX) {
+    responseCache.delete(responseCache.keys().next().value);
+  }
+  responseCache.set(k, v);
 }
 
-// System instructions for the AI
-const systemInstruction = `You are an assistant that helps users understand the election process, timelines, and steps in an interactive and easy-to-follow way.
+// ── Routes ───────────────────────────────────────────────────────────────────
 
-Rules:
-- Use clear, simple, and engaging language.
-- Always break answers into actionable steps.
-- Include election timelines if relevant to the query.
-- Mention required documents (e.g., ID cards, registration forms) if applicable.
-- Maintain absolute political neutrality. Do NOT show bias toward any party or candidate.
-- Keep answers concise but comprehensive.
-- Format your response beautifully using Markdown. Use bolding, lists, and headers to make it readable.
-- If asked something outside of election processes, politely guide the user back to election-related topics.`;
-
-// Efficiency: Simple In-Memory Cache
-const responseCache = new Map();
-
-// Health check route
-app.get("/api/health", (req, res) => {
-  res.json({ status: "Election Assistant API is running 🚀" });
+// Health check
+app.get("/api/health", (_req, res) => {
+  res.json({
+    status: "ok",
+    message: "Election Navigator API 🗳️",
+    timestamp: new Date().toISOString(),
+    aiModel: "gemini-2.5-flash",
+    sdkVersion: "@google/generative-ai",
+    googleSearch: "grounded",
+    mapsConfigured: !!MAPS_API_KEY,
+    cacheSize: responseCache.size
+  });
 });
 
-app.post("/api/ask", apiLimiter, async (req, res) => {
+// Safely expose Maps API key to frontend
+app.get("/api/config", (_req, res) => {
+  res.json({
+    mapsApiKey: MAPS_API_KEY || null,
+    mapsEnabled: !!MAPS_API_KEY
+  });
+});
+
+// Main AI endpoint — uses official SDK + Google Search grounding
+app.post("/api/ask", askLimiter, async (req, res) => {
   let { question } = req.body;
 
-  // 1. Log the incoming request body
-  console.log("Incoming Request Body:", JSON.stringify(req.body));
-
-  // Security: Input Validation
   if (!question || typeof question !== "string") {
-    return res.status(400).json({ error: "Invalid question format" });
+    return res.status(400).json({ error: "Invalid question format." });
   }
-
   question = question.trim();
-  if (question.length === 0 || question.length > 500) {
-    return res.status(400).json({ error: "Question must be between 1 and 500 characters" });
-  }
+  if (!question.length) return res.status(400).json({ error: "Question cannot be empty." });
+  if (question.length > 600) return res.status(400).json({ error: "Question must be under 600 characters." });
 
-  // Efficiency: Check Cache
-  const cacheKey = question.toLowerCase();
-  if (responseCache.has(cacheKey)) {
-    console.log("Serving from cache for:", question);
-    return res.json({ reply: responseCache.get(cacheKey) });
+  if (!genAI) return res.status(503).json({ error: "AI service is not configured." });
+
+  // Cache check
+  const key = cacheKey(question);
+  if (responseCache.has(key)) {
+    const cached = responseCache.get(key);
+    console.log(`[CACHE HIT] "${question.substring(0, 50)}..."`);
+    return res.json({ reply: cached.reply, sources: cached.sources, cached: true });
   }
 
   try {
-    // 3. Fix Gemini API call
-    const modelName = "gemini-2.5-flash";
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${API_KEY}`;
-
-    const requestBody = {
-      contents: [
-        {
-          parts: [
-            { text: `System Instruction: ${systemInstruction}\n\nUser Question: ${question}` }
-          ]
-        }
-      ]
-    };
-
-    console.log("Calling Gemini API at:", url.split('?')[0]); // Log without API key
-
-    // 5. Ensure fetch works (using native fetch in Node 24)
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(requestBody)
+    // ── Official SDK: model with systemInstruction + Google Search grounding ──
+    const model = genAI.getGenerativeModel({
+      model: "gemini-2.5-flash",
+      systemInstruction: SYSTEM_INSTRUCTION,
+      tools: [{ googleSearch: {} }],           // Google Search grounding
+      safetySettings: SAFETY_SETTINGS,
+      generationConfig: {
+        temperature: 0.7,
+        topP: 0.9,
+        maxOutputTokens: 1024
+      }
     });
 
-    const data = await response.json();
+    console.log(`[GEMINI SDK] Asking: "${question.substring(0, 60)}..."`);
 
-    if (!response.ok) {
-      throw new Error(`Gemini API error: ${data.error?.message || response.statusText}`);
+    const result = await model.generateContent(question);
+    const response = result.response;
+
+    // Check for safety blocks
+    const finishReason = response.candidates?.[0]?.finishReason;
+    if (finishReason === "SAFETY") {
+      return res.json({ reply: "I'm unable to respond to that. Please ask about election processes, voter registration, or related topics." });
     }
 
-    // 4. Fix response parsing safely
-    const candidates = data.candidates;
-    if (!candidates || candidates.length === 0) {
-      return res.json({ reply: "I'm sorry, I couldn't generate a response at this moment." });
+    const reply = response.text();
+    if (!reply) {
+      return res.json({ reply: "I received an empty response. Please rephrase your question." });
     }
 
-    const part = candidates[0].content?.parts?.[0];
-    if (!part || !part.text) {
-      return res.json({ reply: "I received an empty response from the AI. Please try rephrasing your question." });
+    // Extract grounding sources (web search citations)
+    const groundingMetadata = response.candidates?.[0]?.groundingMetadata;
+    const sources = (groundingMetadata?.groundingChunks || [])
+      .filter(chunk => chunk.web?.uri)
+      .slice(0, 4)
+      .map(chunk => ({
+        title: chunk.web.title || new URL(chunk.web.uri).hostname,
+        uri: chunk.web.uri
+      }));
+
+    cacheSet(key, { reply, sources });
+    console.log(`[SUCCESS] ${reply.length} chars | ${sources.length} sources grounded`);
+
+    res.json({ reply, sources });
+
+  } catch (err) {
+    if (err.name === "TimeoutError") {
+      console.error("[TIMEOUT]", err.message);
+      return res.status(504).json({ error: "The AI took too long. Please try again." });
     }
-
-    // Efficiency: Save to Cache
-    responseCache.set(cacheKey, part.text);
-    // Cleanup cache if it grows too large
-    if (responseCache.size > 1000) {
-      const firstKey = responseCache.keys().next().value;
-      responseCache.delete(firstKey);
-    }
-
-    res.json({ reply: part.text });
-
-  } catch (error) {
-    // 1. Log detailed error messages
-    console.error("DEBUG ERROR:", error.message);
-    
-    // 6. Improve error handling: Return actual error message
-    res.status(500).json({ error: error.message || "Internal Server Error" });
+    console.error("[ERROR]", err.message);
+    res.status(500).json({ error: "Something went wrong. Please try again shortly." });
   }
 });
 
-// Catch-all route to serve index.html for SPA routing
-app.get("*", (req, res) => {
+// Catch-all: serve SPA
+app.get("*", (_req, res) => {
   res.sendFile(path.join(frontendPath, "index.html"));
 });
 
+// ── Start ────────────────────────────────────────────────────────────────────
+const PORT = process.env.PORT || 8080;
+
 if (process.env.NODE_ENV !== "test") {
   app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
-    console.log(`Frontend served from: ${frontendPath}`);
+    console.log(`\n🗳️  Election Navigator  ·  http://localhost:${PORT}`);
+    console.log(`🤖 Gemini SDK   : @google/generative-ai (gemini-2.5-flash)`);
+    console.log(`🔍 Grounding    : Google Search enabled`);
+    console.log(`🗺️  Maps API     : ${MAPS_API_KEY ? "✅ Configured" : "⚠️  Not set (add GOOGLE_MAPS_API_KEY to .env)"}`);
+    console.log(`🔑 Gemini Key   : ${API_KEY ? "✅ Configured" : "❌ MISSING"}\n`);
   });
 }
 

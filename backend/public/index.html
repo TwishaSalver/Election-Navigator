@@ -3,45 +3,63 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Election Guide – Your Step-by-Step Democracy Navigator</title>
-  <meta name="description" content="An interactive, AI-powered guide to help you navigate the election process — from voter registration to results certification." />
+  <title>Election Navigator – Your AI-Powered Democracy Guide</title>
+  <meta name="description" content="AI-powered election guide with Google Maps polling station finder for USA, India, UK, Canada & Australia." />
+  <meta name="theme-color" content="#1e3a8a" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <div class="blob blob-top-right" aria-hidden="true"></div>
+  <div class="blob blob-bottom-left" aria-hidden="true"></div>
+  <div class="particles" id="particles" aria-hidden="true"></div>
+  <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
 
-  <!-- Decorative background blobs -->
-  <div class="blob blob-top-right"></div>
-  <div class="blob blob-bottom-left"></div>
-  <!-- Floating particles -->
-  <div class="particles" id="particles"></div>
-
-  <!-- Header -->
   <header class="header">
     <div class="header-inner">
-      <h1 class="header-title">🗳️ Election Guide</h1>
-      <p class="header-subtitle">Your step-by-step guide to participating in democracy</p>
+      <div class="header-brand">
+        <h1 class="header-title">🗳️ Election Navigator</h1>
+        <p class="header-subtitle">AI-powered guide to participating in democracy</p>
+      </div>
+      <div class="header-progress" aria-label="Overall election progress">
+        <span class="header-progress-label">Your Progress</span>
+        <div class="header-progress-bar-wrap" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="headerProgressBar">
+          <div class="header-progress-bar" id="headerProgressFill"></div>
+        </div>
+        <span class="header-progress-pct" id="headerProgressPct">0%</span>
+      </div>
     </div>
   </header>
 
-  <!-- Main layout -->
-  <main class="main-grid" id="mainGrid" role="main" aria-label="Election Guide Main Content">
-
-    <!-- Left: Timeline column -->
+  <main class="main-grid" id="mainGrid" role="main">
     <div class="left-col">
 
-      <!-- Country selector -->
+      <!-- Country + stats -->
       <div class="card country-card">
-        <label class="select-label" for="countrySelect">Select Country</label>
-        <select id="countrySelect" class="country-select" aria-label="Select your country">
-          <option value="USA">United States</option>
-          <option value="INDIA">India</option>
-          <option value="UK">United Kingdom</option>
-          <option value="CANADA">Canada</option>
-          <option value="AUSTRALIA">Australia</option>
-        </select>
+        <div class="country-card-inner">
+          <div class="country-field">
+            <label class="select-label" for="countrySelect">Select Country</label>
+            <select id="countrySelect" class="country-select" aria-label="Select your country">
+              <option value="USA">🇺🇸 United States</option>
+              <option value="INDIA">🇮🇳 India</option>
+              <option value="UK">🇬🇧 United Kingdom</option>
+              <option value="CANADA">🇨🇦 Canada</option>
+              <option value="AUSTRALIA">🇦🇺 Australia</option>
+            </select>
+          </div>
+          <div class="progress-stats" id="progressStats">
+            <div class="stat-pill stat-pill-completed">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+              <span id="statCompletedText">0 Completed</span>
+            </div>
+            <div class="stat-pill stat-pill-remaining">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span id="statRemainingText">5 Remaining</span>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- Timeline -->
@@ -50,48 +68,115 @@
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           Election Timeline
         </h2>
-        <div class="timeline-wrapper" id="timelineWrapper" role="list" aria-live="polite">
-          <!-- Stages injected by JS -->
-        </div>
+        <div class="timeline-wrapper" id="timelineWrapper" role="list" aria-live="polite"></div>
       </div>
 
       <!-- Stage detail panel -->
-      <div class="card detail-card" id="detailPanel" style="display:none;" aria-live="polite">
+      <div class="card detail-card animate-in" id="detailPanel" style="display:none;" aria-live="polite" role="region" aria-label="Stage Details">
         <h3 class="detail-title" id="detailTitle"></h3>
         <div id="detailRequirements"></div>
         <div id="detailSteps"></div>
       </div>
 
-    </div>
+      <!-- Google Maps Polling Station Finder -->
+      <div class="card maps-card" id="mapsCard">
+        <div class="maps-header">
+          <div class="maps-header-left">
+            <svg width="26" height="26" viewBox="0 0 24 24" aria-label="Google logo" role="img">
+              <path d="M12 10.2V14h5.6c-.4 2-2 3.5-4.2 4.2l3.4 2.6C18.7 19 20 16.2 20 12.2c0-.7-.1-1.3-.2-2H12z" fill="#4285F4"/>
+              <path d="M5.3 14.5l-.8.6-2.8 2.2C3.4 20.1 7.4 22 12 22c3.2 0 5.9-1 7.8-2.8l-3.4-2.6c-1 .7-2.3 1.1-4.4 1.1-3.3 0-6.1-2.2-7.1-5.2z" fill="#34A853"/>
+              <path d="M1.7 6.7C1.2 7.9 1 9.1 1 10.4s.3 2.5.7 3.6L4.9 11l-.1-.6c-.1-.5-.2-1-.2-1.6s.1-1.1.2-1.6L1.7 6.7z" fill="#FBBC05"/>
+              <path d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.4-3.4C18 1.2 15.3 0 12 0 7.4 0 3.4 2.5 1.7 6.2l3.1 2.4C5.9 6.3 8.7 4.8 12 4.8z" fill="#EA4335"/>
+            </svg>
+            <h2 class="maps-title">Find Your Polling Station</h2>
+          </div>
+          <span class="maps-powered-badge">Google Maps Platform</span>
+        </div>
 
-    <!-- Right: Chat panel -->
-    <div class="chat-panel" id="chatPanel" aria-label="AI Chat Assistant">
+        <div class="maps-search-row">
+          <div class="maps-input-wrap">
+            <svg class="maps-input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            <input type="text" id="locationInput" class="maps-location-input" placeholder="Enter your address or city…" aria-label="Your location" autocomplete="off" />
+          </div>
+          <button class="maps-locate-btn" id="locateMeBtn" title="Use my GPS location">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+            My Location
+          </button>
+          <button class="maps-search-btn" id="mapsSearchBtn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            Search
+          </button>
+        </div>
+
+        <div class="map-embed-wrap">
+          <div class="map-placeholder" id="mapPlaceholder">
+            <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            <p>Enter your address above to find nearby polling stations</p>
+            <small>Powered by Google Maps Platform</small>
+          </div>
+          <iframe id="mapsIframe" class="map-iframe" style="display:none;" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen title="Google Maps – polling station search"></iframe>
+          <div class="map-loading" id="mapLoading" style="display:none;">
+            <div class="map-spinner"></div>
+            <span>Searching Google Maps…</span>
+          </div>
+        </div>
+
+        <div class="maps-actions" id="mapsActions" style="display:none;">
+          <a id="openGoogleMaps" class="maps-open-link" href="#" target="_blank" rel="noopener noreferrer">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            Open full map in Google Maps
+          </a>
+          <span class="maps-hint">📍 Nearest polling stations to your location</span>
+        </div>
+      </div>
+
+    </div><!-- /left-col -->
+
+    <!-- Chat panel -->
+    <div class="chat-panel" id="chatPanel" role="complementary" aria-label="AI Election Assistant">
       <div class="chat-header">
         <div class="chat-header-left">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          <h3 class="chat-title">Ask Questions</h3>
+          <div>
+            <h3 class="chat-title">AI Assistant</h3>
+            <div class="chat-status">
+              <div class="chat-status-dot"></div>
+              <span>Gemini · Google Search grounded</span>
+            </div>
+          </div>
         </div>
-        <button class="chat-close-btn" id="chatCloseBtn" aria-label="Close chat panel" title="Close chat">
+        <button class="chat-close-btn" id="chatCloseBtn" aria-label="Close chat" title="Close">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
 
       <div class="chat-messages" id="chatMessages" role="log" aria-live="polite">
         <div class="msg msg-ai" role="listitem">
-          <div class="msg-bubble">Hi! I'm here to help you understand the election process. Ask me anything about voter registration, important dates, or what documents you need.</div>
+          <div class="msg-bubble">
+            <p>👋 Hi! I'm your <strong>Election Navigator AI</strong> — powered by <strong>Gemini</strong> with live <strong>Google Search</strong> grounding for up-to-date election info.</p>
+            <ul>
+              <li>Voter registration steps &amp; deadlines</li>
+              <li>Required documents for your country</li>
+              <li>Voting process &amp; election day steps</li>
+              <li>Current election news &amp; dates</li>
+            </ul>
+            <div class="quick-chips" id="quickChips" role="group" aria-label="Suggested questions">
+              <button class="quick-chip" data-q="How do I register to vote?">🗳️ How to register?</button>
+              <button class="quick-chip" data-q="What documents do I need to vote?">📄 Required docs</button>
+              <button class="quick-chip" data-q="What is the voting process on election day?">📋 Election Day</button>
+              <button class="quick-chip" data-q="What are the upcoming election dates?">📅 Upcoming dates</button>
+            </div>
+          </div>
         </div>
       </div>
 
       <div class="chat-input-area">
         <div class="chat-input-row">
-          <input
-            type="text"
-            id="chatInput"
-            class="chat-input"
-            aria-label="Type your question about elections"
-            placeholder="Ask about registration, dates, requirements..."
-          />
-          <button class="send-btn" id="sendBtn" aria-label="Send message" disabled>
+          <div class="chat-input-wrap">
+            <textarea id="chatInput" class="chat-input" rows="1" aria-label="Type your election question" placeholder="Ask about registration, dates, requirements…" maxlength="500"></textarea>
+            <span class="char-counter" id="charCounter" aria-live="polite">0/500</span>
+          </div>
+          <button class="send-btn" id="sendBtn" aria-label="Send message" disabled title="Send (Enter)">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
           </button>
         </div>
@@ -100,13 +185,12 @@
 
   </main>
 
-  <!-- Floating chat re-open button -->
-  <button class="fab" id="fab" style="display:none;" aria-label="Open chat panel" title="Open chat">
+  <button class="fab" id="fab" style="display:none;" aria-label="Open AI chat" title="Open chat">
     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
   </button>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-  <script src="script.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js" crossorigin="anonymous"></script>
+  <script src="script.js?v=1.1"></script>
 </body>
 </html>
